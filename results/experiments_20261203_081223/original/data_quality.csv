@@ -1,0 +1,3 @@
+period,rows,missing_price_days,positive_sales_without_price
+train,1112885,30530,0
+test,1112885,1530,0

@@ -1,0 +1,6 @@
+experiment,exclude_month,floor_enabled,z
+original,FALSE,FALSE,1.645
+no_month,TRUE,FALSE,1.645
+ss_floor,TRUE,TRUE,1.645
+z_1960,TRUE,TRUE,1.96
+z_2326,TRUE,TRUE,2.326
