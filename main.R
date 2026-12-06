@@ -1,7 +1,11 @@
 # ============================================================================
 # 0. 패키지 설치 및 로드
 # ============================================================================
+# FALSE로 바꾸면 기존 분석 결과만 생성한다.
+generate_demo_outputs <- TRUE
+if (dir.exists(".r-library")) .libPaths(c(normalizePath(".r-library"), .libPaths()))
 required_packages <- c("tidyverse", "lubridate", "scales")
+if (generate_demo_outputs) required_packages <- c(required_packages, "ragg", "jsonlite")
 missing_packages <- required_packages[!required_packages %in% installed.packages()[, "Package"]]
 if (length(missing_packages) > 0) {
   install.packages(missing_packages, repos = "https://cloud.r-project.org")
@@ -29,6 +33,14 @@ min_mean_gap <- 0.10
 
 # TRUE: 안전계수 1.960, 2.326 추가 비교 (탐색적 실험)
 run_z_experiments <- TRUE
+
+# 시연 차트는 현재 승인된 5개 실험의 비교를 대상으로 한다.
+if (generate_demo_outputs) {
+  if (!run_z_experiments) stop("시연 차트에는 z 실험이 필요합니다. 분석만 실행하려면 generate_demo_outputs <- FALSE로 설정하세요.")
+  stopifnot(all(file.exists(file.path("visualization", c(
+    "pipeline.R", "config.R", "01_prepare_data.R", "02_charts.R", "03_demo_results.R"
+  )))))
+}
 
 # ============================================================================
 # 2. 공통 전처리 및 판매 특성 분석 (한 번만 실행)
@@ -99,3 +111,16 @@ write_csv(experiments, file.path(output_root, "experiment_settings.csv"))
 write_csv(experiment_comparison, file.path(output_root, "experiment_comparison.csv"), na = "")
 write_csv(experiment_summary, file.path(output_root, "experiment_item_summary.csv"), na = "")
 message("All analysis completed: ", output_root)
+
+# ============================================================================
+# 5. 이번 분석 결과로 시연용 차트와 핵심 결과표 생성
+# ============================================================================
+if (generate_demo_outputs) {
+  demo_runner <- new.env(parent = globalenv())
+  source("visualization/pipeline.R", local = demo_runner, encoding = "UTF-8")
+  demo_result <- demo_runner$generate_demo(
+    results_dir = output_root,
+    output_dir = file.path(output_root, "demo")
+  )
+  message("분석·시연 자료 생성 완료: ", demo_result$output)
+}
