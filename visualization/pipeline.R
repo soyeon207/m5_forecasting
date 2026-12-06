@@ -13,7 +13,8 @@ generate_demo <- function(
   run("visualization/02_charts.R")
   run("visualization/03_demo_results.R")
   run("visualization/04_chart_notes.R")
-  message("시연 자료 생성 완료: ", output_dir, " (차트 11개 · 핵심 결과표 4개 · 문구 대응 문서 1개)")
+  message("시연 자료 생성 완료: ", output_dir, " (차트 ", length(context$figure_drawers),
+    "개 · 핵심 결과표 ", length(context$demo_tables), "개 · 문구 대응 문서 1개)")
   invisible(list(source = results_dir, output = output_dir,
     notes = file.path(output_dir, "chart_notes.html"),
     figures = names(context$figure_drawers), tables = context$demo_tables,

@@ -136,10 +136,51 @@ case_reps <- bind_rows(
   choose_case(filter(recommendations, csl_increase_pp < 0,
     total_lost_sales_improved > total_lost_sales_baseline), "worsened", "median_CSL_change_among_CSL_and_lost_units_worsened")
 )
-daily_cases <- read_result("z_2326", "simulation_daily", col_select = c(item_id, model_type, date,
+# Keep the presentation document's section 7-2 example for the 7-3/7-4 walkthrough.
+# This fixed example explains operation; it is not selected to represent all items.
+operation_item <- "FOODS_3_252"
+selected_daily <- read_result("z_2326", "simulation_daily", col_select = c(item_id, model_type, date,
   actual_demand, fulfilled_demand, lost_sales, ending_inventory, inventory_position, reorder_point,
   safety_stock, ordered_qty, received_qty, on_order_inventory, expected_arrival_date)) %>%
-  filter(item_id %in% case_reps$item_id) %>% mutate(date = as.Date(date))
+  filter(item_id %in% c(case_reps$item_id, operation_item)) %>% mutate(date = as.Date(date))
+daily_cases <- filter(selected_daily, item_id %in% case_reps$item_id)
+operation_daily <- filter(selected_daily, item_id == operation_item) %>% arrange(model_type, date)
+verify("operation_annual_coverage", nrow(operation_daily) == 365 * 2 &&
+  !anyDuplicated(operation_daily[c("model_type", "date")]) &&
+  setequal(operation_daily$model_type, c("baseline", "improved")) &&
+  all(count(operation_daily, model_type)$n == 365) &&
+  min(operation_daily$date) == TEST_START && max(operation_daily$date) == TEST_END)
+operation_summary <- operation_daily %>% group_by(item_id, model_type) %>% summarise(
+  mean_inventory = mean(ending_inventory), lost_units = sum(lost_sales),
+  stockout_days = sum(lost_sales > 0), order_count = sum(ordered_qty > 0),
+  receipt_count = sum(received_qty > 0), ss_min = min(safety_stock), ss_max = max(safety_stock),
+  rop_min = min(reorder_point), rop_max = max(reorder_point), .groups = "drop") %>%
+  mutate(model_key = if_else(model_type == "baseline", "baseline", "z_2326")) %>%
+  left_join(performance %>% filter(item_id == operation_item, model_key %in% c("baseline", "z_2326")) %>%
+    select(item_id, model_key, cycle_service_level, completed_cycles, total_inventory_cost,
+      saved_inventory = avg_inventory, saved_lost_units = total_lost_sales,
+      saved_stockout_days = stockout_days, saved_order_count = order_count), by = c("item_id", "model_key"))
+verify("operation_summary_matches_saved", near_all(operation_summary$mean_inventory, operation_summary$saved_inventory) &&
+  near_all(operation_summary$lost_units, operation_summary$saved_lost_units) &&
+  all(operation_summary$stockout_days == operation_summary$saved_stockout_days) &&
+  all(operation_summary$order_count == operation_summary$saved_order_count))
+operation_ranges <- operation_summary %>% inner_join(
+  policies %>% filter(item_id == operation_item, model_key %in% c("baseline", "z_2326")),
+  by = c("item_id", "model_key"), suffix = c("_daily", "_policy"))
+verify("operation_policy_ranges", nrow(operation_ranges) == 2 &&
+  all(operation_ranges$ss_min_daily == operation_ranges$ss_min_policy) &&
+  all(operation_ranges$ss_max_daily == operation_ranges$ss_max_policy) &&
+  all(operation_ranges$rop_min_daily == operation_ranges$rop_min_policy) &&
+  all(operation_ranges$rop_max_daily == operation_ranges$rop_max_policy))
+operation_orders <- operation_daily %>% filter(ordered_qty > 0)
+operation_receipts <- operation_daily %>% filter(received_qty > 0) %>%
+  select(model_type, arrival_date = date, received_qty)
+scheduled <- operation_orders %>% filter(expected_arrival_date <= TEST_END) %>%
+  transmute(model_type, arrival_date = expected_arrival_date, ordered_qty) %>%
+  full_join(operation_receipts, by = c("model_type", "arrival_date"))
+verify("operation_order_arrivals", all(as.integer(operation_orders$expected_arrival_date - operation_orders$date) == 4) &&
+  !anyNA(scheduled) && all(scheduled$ordered_qty == scheduled$received_qty))
+save_table(operation_daily, "T14_operation_daily_full_year")
 case_windows <- map_dfr(case_reps$item_id, function(id) {
   x <- filter(daily_cases, item_id == id)
   loss <- x %>% select(date, model_type, lost_sales) %>% pivot_wider(names_from = model_type, values_from = lost_sales) %>%
@@ -170,6 +211,8 @@ DATA <- list(source = SOURCE, items = items, eligible = eligible, abc = abc, nor
   performance = performance, overall = overall, by_type = by_type, by_normality = by_normality,
   policies = policies, feature_summary = feature_summary, feature_selection = feature_selection,
   recommendations = recommendations, distribution_reps = distribution_reps, daily_examples = daily_examples,
-  case_reps = case_reps, daily_cases = daily_cases, checks = checks)
+  case_reps = case_reps, daily_cases = daily_cases,
+  operation_item = operation_item, operation_daily = operation_daily, operation_summary = operation_summary,
+  checks = checks)
 saveRDS(DATA, file.path(OUT, ".cache", "prepared.rds"))
 message("Prepared complete item tables; checks passed: ", nrow(checks))

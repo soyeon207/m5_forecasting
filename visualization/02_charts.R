@@ -200,5 +200,65 @@ for (i in seq_len(nrow(DATA$case_reps))) {
     list(p), full, "z_2326/simulation_daily.csv; model_comparison.csv",
     "○=발주, ▲=입고, 주황 음영=품절일 · 재고위치=보유+입고예정(발주 전) · 성과 유형을 설명하는 사후 선정 사례; 전체 효과로 일반화 금지", height = 8.2)
 }
+# Presentation sections 7-3 and 7-4: the same item links changing policy to stock movement.
+operation <- DATA$operation_daily %>% mutate(model = factor(
+  if_else(model_type == "baseline", "기본 모형", "최종 후보 · 실험 4-2"),
+  levels = c("기본 모형", "최종 후보 · 실험 4-2")))
+operation_base <- filter(DATA$operation_summary, model_type == "baseline")
+operation_final <- filter(DATA$operation_summary, model_type == "improved")
+operation_q <- DATA$policies %>% filter(item_id == DATA$operation_item, model_key == "baseline") %>% pull(order_qty)
+policy_window <- filter(operation, date < TEST_START + 35) %>%
+  select(item_id, date, model_type, model, reorder_point, safety_stock) %>%
+  pivot_longer(c(reorder_point, safety_stock), names_to = "metric", values_to = "quantity") %>%
+  mutate(metric = factor(metric, levels = c("reorder_point", "safety_stock"),
+    labels = c("재주문점 ROP", "안전재고 SS")))
+operation_colours <- c("기본 모형" = GRAY, "최종 후보 · 실험 4-2" = BLUE)
+p_policy <- ggplot(policy_window, aes(date, quantity, colour = model, linetype = model)) +
+  geom_line(linewidth = .85) +
+  facet_wrap(~metric, ncol = 1, scales = "free_y") +
+  scale_colour_manual(values = operation_colours) +
+  scale_linetype_manual(values = c("기본 모형" = "dashed", "최종 후보 · 실험 4-2" = "solid")) +
+  scale_x_date(date_breaks = "1 week", date_labels = "%Y-%m-%d", expand = expansion(mult = .015)) +
+  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .08))) +
+  labs(x = paste0(DATA$operation_item, " · 평가 시작일부터 35일"), y = "재고 기준 (개)") + base_theme(12)
+save_figure("C10_daily_policy", "기본 재고 기준은 고정되고 최종 후보의 기준은 요일에 따라 바뀐다",
+  paste0(DATA$operation_item, " · AX · 선택 특성: 요일 · ", TEST_START, "~", TEST_START + 34,
+    " · 기본 ROP ", operation_base$rop_min, "개 / 최종 ROP ", operation_final$rop_min, "~", operation_final$rop_max,
+    "개 · 기본 SS ", operation_base$ss_min, "개 / 최종 SS ", operation_final$ss_min, "~", operation_final$ss_max, "개 (연간 범위)"),
+  list(p_policy), policy_window, "z_2326/simulation_daily.csv; inventory_policy.csv; original/item_stats.csv",
+  "발표 자료 7-2의 상품을 연결한 사례 · 첫 35일의 실제 정책값이며 두 지표 패널의 세로축 범위가 다름 · 연간 성과는 별도 평가 · 특성 반영과 z 변경이 함께 적용되어 순수한 특성 효과로 해석할 수 없음",
+  height = 8)
+
+inventory_lines <- operation %>% select(item_id, date, model, ending_inventory, reorder_point, safety_stock) %>%
+  pivot_longer(c(ending_inventory, reorder_point, safety_stock), names_to = "series", values_to = "quantity")
+p_path <- ggplot(inventory_lines, aes(date, quantity, colour = series, linetype = series)) +
+  geom_line(linewidth = .7) +
+  geom_point(data = filter(operation, ordered_qty > 0), aes(date, ending_inventory, shape = "발주일"),
+    inherit.aes = FALSE, size = 2.5, stroke = .8, colour = INK) +
+  geom_point(data = filter(operation, received_qty > 0), aes(date, ending_inventory, shape = "입고일"),
+    inherit.aes = FALSE, size = 2.4, colour = INK) +
+  facet_wrap(~model, ncol = 1) +
+  scale_colour_manual(values = c(ending_inventory = BLUE, reorder_point = GRAY, safety_stock = ORANGE),
+    breaks = c("ending_inventory", "reorder_point", "safety_stock"),
+    labels = c("일말 보유재고", "재주문점 ROP", "안전재고 SS")) +
+  scale_linetype_manual(values = c(ending_inventory = "solid", reorder_point = "dashed", safety_stock = "dotted"),
+    breaks = c("ending_inventory", "reorder_point", "safety_stock"),
+    labels = c("일말 보유재고", "재주문점 ROP", "안전재고 SS")) +
+  scale_shape_manual(values = c("발주일" = 1, "입고일" = 17)) +
+  guides(colour = guide_legend(order = 1), linetype = guide_legend(order = 1), shape = guide_legend(order = 2)) +
+  scale_x_date(date_breaks = "2 months", date_labels = "%Y-%m", expand = expansion(mult = .01)) +
+  scale_y_continuous(limits = c(0, NA), labels = scales::label_comma(), expand = expansion(mult = c(0, .06))) +
+  labs(x = paste0(DATA$operation_item, " · ", TEST_START, "~", TEST_END, " (365일)"), y = "수량 (개)") + base_theme(12)
+save_figure("C11_inventory_path", "같은 주문단위에서도 발주 날짜가 달라져 재고 경로와 평균재고가 달라진다",
+  paste0(DATA$operation_item, " · Q ", num(operation_q), "개 · 연간 평균재고 ", num(operation_base$mean_inventory, 2),
+    "→", num(operation_final$mean_inventory, 2), "개 · 품절 상품·일 ", operation_base$stockout_days, "→",
+    operation_final$stockout_days, " · CSL ", num(operation_base$cycle_service_level, 2), "→",
+    num(operation_final$cycle_service_level, 2), "% · 비용 $", num(operation_base$total_inventory_cost, 2), "→$",
+    num(operation_final$total_inventory_cost, 2)),
+  list(p_path), operation, "z_2326/simulation_daily.csv; simulation_summary.csv; model_comparison.csv",
+  paste0("두 패널은 동일한 날짜·세로축 · 기호는 발주일/입고일의 일말 재고 위치 · 발주 판단은 보유+입고예정량인 재고위치로 수행 · 각 모형 발주 ",
+    operation_base$order_count, "/", operation_final$order_count, "회, 기간 내 입고 ", operation_base$receipt_count, "/", operation_final$receipt_count,
+    "회 · 이 상품은 두 모형 모두 품절 0일이므로 품절 감소 사례로 해석하지 않음"), height = 8.6)
+
 jsonlite::write_json(figure_index, file.path(META_DIR, "figure_index.json"), pretty = TRUE, auto_unbox = TRUE)
 message("Figures complete: ", length(figure_index), if (DEMO_MODE) " PNG" else " PNG + SVG pairs")
