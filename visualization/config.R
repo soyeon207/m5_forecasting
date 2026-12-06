@@ -59,24 +59,21 @@ figure_drawers <- list()
 save_figure <- function(id, title, subtitle, plots, data, sources, footnote,
                         layout = "single", width = 13.33, height = 7.5) {
   save_table(data, id, chart = TRUE)
+  panel_titles <- vapply(plots, function(p) if (is.null(p$labels$title)) "" else as.character(p$labels$title), character(1))
+  # Editorial text is preserved in the paired document, not drawn on the image.
+  plots <- lapply(plots, function(p) p + labs(title = NULL, subtitle = NULL, caption = NULL))
   draw <- function() {
     grid::grid.newpage()
-    grid::grid.text(title, x = .035, y = .955, just = c("left", "center"),
-                    gp = grid::gpar(fontfamily = FONT, fontsize = 21, fontface = "bold", col = INK))
-    grid::grid.text(subtitle, x = .035, y = .905, just = c("left", "center"),
-                    gp = grid::gpar(fontfamily = FONT, fontsize = 11, col = GRAY))
     region <- function(p, x, y, w, h) print(p, newpage = FALSE,
       vp = grid::viewport(x = x, y = y, width = w, height = h))
-    if (layout == "single") region(plots[[1]], .5, .49, .95, .76)
+    if (layout == "single") region(plots[[1]], .5, .5, .97, .96)
     if (layout == "two") {
-      region(plots[[1]], .265, .49, .47, .75); region(plots[[2]], .745, .49, .47, .75)
+      region(plots[[1]], .265, .5, .47, .96); region(plots[[2]], .745, .5, .47, .96)
     }
     if (layout == "three") {
-      region(plots[[1]], .5, .68, .94, .36)
-      region(plots[[2]], .265, .30, .47, .37); region(plots[[3]], .745, .30, .47, .37)
+      region(plots[[1]], .5, .75, .95, .46)
+      region(plots[[2]], .265, .25, .47, .46); region(plots[[3]], .745, .25, .47, .46)
     }
-    grid::grid.text(footnote, x = .035, y = .045, just = c("left", "center"),
-                    gp = grid::gpar(fontfamily = FONT, fontsize = 9, col = GRAY))
   }
   ragg::agg_png(file.path(OUT, "figures", paste0(id, ".png")), width = width, height = height, units = "in", res = 300)
   draw(); grDevices::dev.off()
@@ -86,6 +83,7 @@ save_figure <- function(id, title, subtitle, plots, data, sources, footnote,
   }
   figure_drawers[[id]] <<- draw
   if (DEMO_MODE && interactive()) draw()
-  figure_index[[id]] <<- list(id = id, title = title, subtitle = subtitle, sources = sources, footnote = footnote)
+  figure_index[[id]] <<- list(id = id, title = title, subtitle = subtitle, sources = sources,
+                            footnote = footnote, panel_titles = panel_titles, image_style = "plot_only")
   message("Saved figure: ", id)
 }

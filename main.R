@@ -38,7 +38,7 @@ run_z_experiments <- TRUE
 if (generate_demo_outputs) {
   if (!run_z_experiments) stop("시연 차트에는 z 실험이 필요합니다. 분석만 실행하려면 generate_demo_outputs <- FALSE로 설정하세요.")
   stopifnot(all(file.exists(file.path("visualization", c(
-    "pipeline.R", "config.R", "01_prepare_data.R", "02_charts.R", "03_demo_results.R"
+    "pipeline.R", "config.R", "01_prepare_data.R", "02_charts.R", "03_demo_results.R", "04_chart_notes.R"
   )))))
 }
 

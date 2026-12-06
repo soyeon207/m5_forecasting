@@ -30,7 +30,8 @@ daily <- daily %>% left_join(select(reps, item_id, panel), by = "item_id")
 histogram <- daily %>% count(item_id, panel, abc_xyz_grade, sales, name = "days") %>%
   group_by(item_id) %>% mutate(frequency_pct = 100 * days / sum(days)) %>% ungroup()
 p <- ggplot(histogram, aes(sales, frequency_pct)) + geom_col(fill = BLUE, width = .9) +
-  geom_vline(data = reps, aes(xintercept = mean_sales), colour = ORANGE, linetype = "dashed", linewidth = .8) +
+  geom_vline(data = reps, aes(xintercept = mean_sales, linetype = "평균"), colour = ORANGE, linewidth = .8) +
+  scale_linetype_manual(values = c("평균" = "dashed")) +
   facet_wrap(~panel, nrow = 1, scales = "free_x") +
   scale_y_continuous(expand = expansion(mult = c(0, .08)), labels = scales::label_number(suffix = "%")) +
   labs(x = "하루 판매량 (개, 1개 단위 구간)", y = "유효 관측일 비중") + base_theme(12)
@@ -44,7 +45,8 @@ box_labels <- daily %>% group_by(item_label) %>% summarise(mean_sales = mean(sal
   sd_sales = sd(sales), cv = sd(sales) / mean(sales), max_sales = max(sales), .groups = "drop")
 p <- ggplot(daily, aes(item_label, sales)) + geom_boxplot(fill = "#D9E5F0", colour = BLUE, width = .5,
     outlier.colour = GRAY, outlier.alpha = .6, outlier.size = 1.6) +
-  geom_point(data = box_labels, aes(y = mean_sales), shape = 18, size = 3.5, colour = ORANGE) +
+  geom_point(data = box_labels, aes(y = mean_sales, shape = "평균"), size = 3.5, colour = ORANGE) +
+  scale_shape_manual(values = c("평균" = 18)) +
   geom_text(data = box_labels, aes(y = max_sales + 3, label = paste0("평균 ", num(mean_sales, 2),
     " · SD ", num(sd_sales, 2), " · CV ", num(cv, 2))), family = FONT, size = 4) +
   scale_y_continuous(expand = expansion(mult = c(.02, .15))) +
@@ -95,16 +97,17 @@ save_figure("C05_normality", "일별 정규성은 전부 기각됐고, 4일 합�
 
 ov <- overall %>% mutate(model_axis = model_factor(model_label))
 p_csl <- ggplot(ov, aes(csl, model_axis, colour = model_label)) +
-  geom_vline(xintercept = TARGET, colour = ORANGE, linetype = "dashed") + geom_point(size = 3.5) +
+  geom_vline(data = tibble::tibble(target = TARGET), aes(xintercept = target, linetype = "목표 95%"), colour = ORANGE) +
+  scale_linetype_manual(values = c("목표 95%" = "dashed")) + geom_point(size = 3.5) +
   geom_text(aes(label = sprintf("%.2f", csl)), hjust = -.3, family = FONT, size = 3.5, colour = INK) +
   scale_colour_manual(values = model_colours, guide = "none") +
   scale_x_continuous(limits = c(80, 100), breaks = seq(80, 100, 5)) +
-  labs(x = NULL, y = NULL, title = "주기 서비스수준 (%) · 점선은 목표 95%") + base_theme(11)
+  labs(x = "주기 서비스수준 (%)", y = NULL, title = "주기 서비스수준 (%) · 점선은 목표 95%") + base_theme(11)
 count_plot <- function(column, title) ggplot(ov, aes(.data[[column]], model_axis, fill = model_label)) +
   geom_col(width = .6) + geom_text(aes(label = num(.data[[column]])), hjust = -.15, family = FONT, size = 3.3) +
   scale_fill_manual(values = model_colours, guide = "none") +
   scale_x_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, .20))) +
-  labs(x = NULL, y = NULL, title = title) + base_theme(10)
+  labs(x = title, y = NULL, title = title) + base_theme(10)
 save_figure("C06_experiment_service", "보완 실험으로 서비스는 회복됐지만 전체 목표 95%에는 미달했다",
   common_test, list(p_csl, count_plot("stockout_item_days", "품절 상품·일 수 (상품·일)"), count_plot("lost_units", "미충족 수요 (개)")),
   overall, "각 실험 simulation_summary.csv; experiment_comparison.csv",
@@ -134,7 +137,8 @@ types <- DATA$by_type %>% filter(model_key %in% c("baseline", "z_2326")) %>%
     label = if_else(model_key == "baseline", "기본", "최종 후보"))
 segments <- types %>% select(abc_xyz_grade, type_y, model_key, csl) %>% pivot_wider(names_from = model_key, values_from = csl)
 p_type <- ggplot(types, aes(csl, y, colour = label, shape = label)) +
-  geom_vline(xintercept = TARGET, linetype = "dashed", colour = ORANGE) +
+  geom_vline(data = tibble::tibble(target = TARGET), aes(xintercept = target, linetype = "목표 95%"), colour = ORANGE) +
+  scale_linetype_manual(values = c("목표 95%" = "dashed")) +
   geom_segment(data = segments, aes(x = baseline, xend = z_2326, y = type_y - .13, yend = type_y + .13),
     inherit.aes = FALSE, colour = "#BCC8D4") + geom_point(size = 3) +
   geom_text(aes(label = num(csl, 2)), hjust = -.2, family = FONT, size = 3.6, show.legend = FALSE) +
@@ -170,19 +174,23 @@ for (i in seq_len(nrow(DATA$case_reps))) {
   long <- x %>% select(item_id, date, model, ending_inventory, inventory_position, reorder_point) %>%
     pivot_longer(c(ending_inventory, inventory_position, reorder_point), names_to = "series", values_to = "quantity")
   p <- ggplot(long, aes(date, quantity, colour = series, linetype = series)) +
-    geom_rect(data = filter(x, lost_sales > 0), aes(xmin = date - .45, xmax = date + .45, ymin = -Inf, ymax = Inf),
-      inherit.aes = FALSE, fill = ORANGE, alpha = .14) +
+    geom_rect(data = filter(x, lost_sales > 0), aes(xmin = date - .45, xmax = date + .45, ymin = -Inf, ymax = Inf, fill = "품절일"),
+      inherit.aes = FALSE, alpha = .14) +
     geom_line(linewidth = .7) +
-    geom_point(data = filter(x, ordered_qty > 0), aes(date, inventory_position), inherit.aes = FALSE,
-      shape = 1, size = 3, stroke = 1, colour = INK) +
-    geom_point(data = filter(x, received_qty > 0), aes(date, ending_inventory), inherit.aes = FALSE,
-      shape = 17, size = 2.5, colour = INK) +
-    facet_wrap(~model, ncol = 1) +
+    geom_point(data = filter(x, ordered_qty > 0), aes(date, inventory_position, shape = "발주"), inherit.aes = FALSE,
+      size = 3, stroke = 1, colour = INK) +
+    geom_point(data = filter(x, received_qty > 0), aes(date, ending_inventory, shape = "입고"), inherit.aes = FALSE,
+      size = 2.5, colour = INK) +
+    facet_wrap(~model, ncol = 1, labeller = as_labeller(setNames(paste(m$item_id, c("기본", "최종 후보"), sep = " · "), c("기본", "최종 후보")))) +
+    scale_shape_manual(values = c("발주" = 1, "입고" = 17)) +
+    scale_fill_manual(values = c("품절일" = ORANGE)) +
     scale_colour_manual(values = c(ending_inventory = GRAY, inventory_position = BLUE, reorder_point = ORANGE),
       labels = c(ending_inventory = "일말 보유재고", inventory_position = "발주 전 재고위치", reorder_point = "재주문점")) +
     scale_linetype_manual(values = c(ending_inventory = "dotted", inventory_position = "solid", reorder_point = "dashed"),
       labels = c(ending_inventory = "일말 보유재고", inventory_position = "발주 전 재고위치", reorder_point = "재주문점")) +
-    scale_x_date(date_breaks = "1 week", date_labels = "%m/%d") +
+    guides(colour = guide_legend(order = 1), linetype = guide_legend(order = 1),
+      shape = guide_legend(order = 2), fill = guide_legend(order = 3, override.aes = list(alpha = .3))) +
+    scale_x_date(date_breaks = "1 week", date_labels = "%Y-%m-%d") +
     labs(x = "평가기간 중 동일한 56일", y = "수량 (개)") + base_theme(11)
   id <- paste0("C09", letters[i], "_", m$example_role)
   save_figure(id, paste0(m$item_id, " | ", case_names[m$example_role]),

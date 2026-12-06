@@ -8,7 +8,7 @@ source("main.R", encoding = "UTF-8")
 
 전처리 → 판매 분석 → 기존 5개 재고 실험 → 성능 평가 → **시연용 차트 11개와 핵심 결과표 4개**가 자동 생성된다. 분석 결과는 `results/experiments_실행시각/`, 시연 자료는 그 안의 `demo/`에 저장된다.
 
-시연 출력에는 PNG 차트와 CSV 결과표만 표시한다. 발표 가이드·설명 카드·SVG·차트별 CSV·README는 생성하지 않는다. 검증 기록과 중간 데이터는 숨김 폴더 `.cache/`에 보관한다. 원자료와 분석 결과 CSV는 기존대로 유지한다.
+원본 PNG와 RStudio 시연 화면에는 제목·부제·해석·한계 문구를 넣지 않는다. 축 이름·단위·수치·상품명·범례는 유지한다. 분리한 기존 문구는 파일명별로 연결한 `chart_notes.html` 문서에 저장한다. 데이터 계산은 바꾸지 않는다. 검증 기록과 중간 데이터는 숨김 폴더 `.cache/`에 보관한다.
 
 ## 시연 중 차트와 결과표 보기
 
@@ -22,6 +22,7 @@ View(demo_result$tables$performance)        # 실험별 성과
 View(demo_result$tables$inventory)          # 대표 상품의 EOQ·Q·SS·ROP
 View(demo_result$tables$by_type)            # 유형별 성과
 View(demo_result$tables$by_normality)        # 4일 합계 정규성별 성과
+demo_result$notes                          # 이미지별 제목·설명·한계 문서 경로
 ```
 
 재고 기준 표는 학습 통계로 선정한 대표 상품 3개 × 기본/최종 모형이다. SS·ROP의 최소/최대는 평가 365일 범위이며 고정 정책값이 아니다. 전체 상품별 원천 결과는 각 실험 폴더에 있다.
@@ -52,7 +53,8 @@ demo_result <- generate_demo(
 - `visualization/01_prepare_data.R`: 결과 집계와 수치 검증.
 - `visualization/02_charts.R`: 기존 차트 11개 생성.
 - `visualization/03_demo_results.R`: 재고 기준·실험별·유형별·정규성별 핵심 결과표.
+- `visualization/04_chart_notes.R`: 이미지별 기존 제목·설명·한계 문구 대응 문서.
 
-이 실행 코드에는 발표 가이드와 전체 전달본 생성 기능을 포함하지 않는다. `visualization/run_all.R`의 선택 인수 `demo`와 `all`은 모두 시연 자료 전체를 생성한다. 새 실행 결과와 설치 패키지는 Git에서 제외한다. 이미 추적 중인 원자료·기준 결과는 그대로 사용한다.
+전체 발표 가이드는 생성하지 않으며, 이미지에서 분리한 문구만 별도 문서에 보관한다. `visualization/run_all.R`의 선택 인수 `demo`와 `all`은 모두 시연 자료와 문구 대응 문서를 생성한다. 새 실행 결과와 설치 패키지는 Git에서 제외한다. 이미 추적 중인 원자료·기준 결과는 그대로 사용한다.
 
 현재 시연은 승인된 CA_1·학습 365일/평가 365일·기존 5개 실험을 대상으로 한다. `run_z_experiments <- FALSE`일 때는 시연 생성도 꺼야 한다. 별도 R 라이브러리 `.r-library/`가 있으면 사용하며, 한글 글꼴 기본값은 Apple SD Gothic Neo다. 다른 OS에서는 설치된 글꼴명을 `M5_FONT`로 지정한다.

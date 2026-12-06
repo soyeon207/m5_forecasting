@@ -12,8 +12,10 @@ generate_demo <- function(
   run("visualization/01_prepare_data.R")
   run("visualization/02_charts.R")
   run("visualization/03_demo_results.R")
-  message("시연 자료 생성 완료: ", output_dir, " (차트 11개 · 핵심 결과표 4개)")
+  run("visualization/04_chart_notes.R")
+  message("시연 자료 생성 완료: ", output_dir, " (차트 11개 · 핵심 결과표 4개 · 문구 대응 문서 1개)")
   invisible(list(source = results_dir, output = output_dir,
+    notes = file.path(output_dir, "chart_notes.html"),
     figures = names(context$figure_drawers), tables = context$demo_tables,
     show_chart = function(id = "C06_experiment_service") {
       if (!id %in% names(context$figure_drawers)) stop("알 수 없는 차트 ID: ", id)
